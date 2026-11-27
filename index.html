@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Bitwa o stragan</title>
+<style>
+:root{--tlo:#f4efe1;--karta:#fffdf6;--tusz:#27231c;--szary:#6c6557;--linia:#ddd2bb;--waran:#3f6a45;--ryk:#a63d2a;--zolty:#ffe27a;--ok:#e2efdc;--zle:#f7ded8}
+*{box-sizing:border-box}
+body{margin:0;background:var(--tlo);color:var(--tusz);font:17px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+#app{max-width:560px;margin:0 auto;padding:16px 16px 48px}
+h1,h2{font-family:Georgia,serif;line-height:1.2;margin:10px 0}
+h1{font-size:30px}h2{font-size:23px}
+.eyebrow{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--ryk);font-weight:700}
+.card{background:var(--karta);border:1px solid var(--linia);border-radius:14px;padding:16px;margin:14px 0}
+.awning{height:14px;border-radius:8px;background:repeating-linear-gradient(90deg,var(--ryk) 0 22px,var(--karta) 22px 44px)}
+button{font:inherit;font-weight:600;border:0;border-radius:12px;padding:13px 18px;background:var(--waran);color:#fff;width:100%;margin-top:12px;cursor:pointer}
+button:disabled{opacity:.45}
+button.ghost{background:transparent;color:var(--tusz);border:1px solid var(--linia)}
+.opt{background:var(--karta);color:var(--tusz);border:2px solid var(--linia);text-align:left;font-weight:400;overflow-wrap:anywhere}
+.opt.sel{border-color:var(--waran);background:var(--ok)}
+.opt.good{border-color:var(--waran);background:var(--ok)}.opt.bad{border-color:var(--ryk);background:var(--zle)}
+input,select{font:inherit;width:100%;padding:12px;border-radius:10px;border:1px solid var(--linia);background:#fff;color:var(--tusz)}
+.row{margin:12px 0;padding-bottom:12px;border-bottom:1px dashed var(--linia)}
+.pf{display:flex;gap:10px}.pf button{margin-top:8px;padding:10px}
+.verdict{border-radius:12px;padding:12px 14px;margin-top:14px}.verdict.ok{background:var(--ok)}.verdict.no{background:var(--zle)}
+.bar{height:8px;background:var(--linia);border-radius:9px;overflow:hidden;margin:8px 0}.bar i{display:block;height:100%;background:var(--waran)}
+.dyplom{border:6px double var(--ryk);border-radius:10px;background:var(--karta);text-align:center;padding:20px 12px;margin:16px 0}
+.kod{font:700 26px ui-monospace,Menlo,monospace;letter-spacing:.1em;background:var(--zolty);display:inline-block;padding:6px 14px;border-radius:8px;margin-top:10px}
+.small{font-size:14px;color:var(--szary)}
+table{width:100%;border-collapse:collapse;font-size:15px}td{padding:6px 2px;border-bottom:1px solid var(--linia)}td:last-child{text-align:right;white-space:nowrap}
+</style>
+</head>
+<body>
+<main id="app"></main>
+<script>
+// typy: c = wybór (1 pkt; pierwsza odpowiedź poprawna, kolejność jest mieszana), tf = prawda/fałsz (1 pkt za zdanie),
+// m = dopasowanie (1 pkt za parę), n = liczba (2 pkt)
+const PROLOG=[
+"W Pcimiu Tylnym jest tylko jeden stragan, który się liczy: ten przy studni, z widokiem na przystanek i z daszkiem, który przecieka wyłącznie na konkurencję.",
+"Prawa do niego rości sobie <b>Stara Kornacka</b>, prezeska <i>Royal Society of Non-Elephant Zoology</i> (towarzystwa badającego wszystko, co nie jest słoniem), wraz ze swoimi waranami: Hrabią, Docentem i Małą Zosią.",
+"Prawa do niego rości sobie także <b>Wilhelmina Ryk</b> wraz z krokodylem <b>Zbigniewem</b>, który ma spokojne usposobienie i bardzo szerokie rozumienie słowa „mój”.",
+"Państwo wstępują do Towarzystwa jako doradca do spraw obrony. Wojna będzie długa. Notatki z wykładu mile widziane."];
+const MISJE=[
+{emoji:"📋",tytul:"Zeszyt zamówień",cz:"pamięć i przepełnienie",
+story:["Kornacka prowadzi zeszyt zamówień. Na każdej kartce jest rubryka „nazwisko klienta” na 16 liter, a tuż pod nią: „po obsłużeniu iść do…”.","Wilhelmina przychodzi jako klientka i przedstawia się: „Wilhelmina Anastazja Eufrozyna Ryk-Pcimska, a potem proszę iść oddać mi stragan”. Docent notuje wszystko. Bardzo starannie. Także poza rubryką."],
+pyt:[
+{t:"c",q:"Co właśnie przydarzyło się zeszytowi, mówiąc językiem programistów?",o:["Przepełnienie bufora","Wyciek pamięci","Wyścig dwóch wątków","Zakleszczenie"],w:"Zapisano więcej danych, niż mieści przeznaczone na nie miejsce, i nadpisano to, co leży obok."},
+{t:"c",q:"Rubryka „po obsłużeniu iść do…” odpowiada w ramce stosu…",o:["adresowi powrotu","stercie","tablicy stron","kodowi programu"],w:"Adres powrotu mówi procesorowi, dokąd wrócić po zakończeniu funkcji. Leży w zapisywalnej pamięci obok danych."},
+{t:"tf",q:"Docent pyta, co z tego jest prawdą.",s:[["Procesor sam zauważa, że zapis wyszedł poza tablicę.",false],["Prawa odczytu, zapisu i wykonania przypisuje się całym stronom pamięci.",true],["Mechanizm łagodzący usuwa błąd z programu.",false]],w:"Procesor nie zna granic tablic, a mechanizmy łagodzące (ang. mitigations) tylko utrudniają wykorzystanie błędu."},
+{t:"m",q:"Kornacka układa plan obrony. Co przerywa które ogniwo?",p:[["niezauważoną zmianę","kanarek"],["uruchomienie dostarczonych danych","pamięć niewykonywalna"],["znajomość adresów","losowanie układu pamięci"],["skok w dowolne miejsce","integralność przepływu sterowania"]],w:"Wystarczy przerwać jedno ogniwo, by atak w tej postaci się nie udał."}]},
+{emoji:"🐤",tytul:"Kanarek Eustachy",cz:"kanarki stosu",
+story:["Kornacka kupuje kanarka imieniem Eustachy i sadza go między rubryką na nazwisko a rubryką „iść do…”.","Warany patrzą na Eustachego z zainteresowaniem czysto naukowym. Otrzymują upomnienie z wpisem do akt Towarzystwa."],
+pyt:[
+{t:"c",q:"Kiedy program sprawdza kanarka?",o:["Tuż przed powrotem z funkcji","Przy każdym zapisie do tablicy","Tylko przy uruchomieniu systemu","Po powrocie z funkcji"],w:"Sprawdzenie następuje w epilogu, zanim adres powrotu zostanie użyty."},
+{t:"c",q:"Kanarek się nie zgadza. Co robi porządnie zbudowany program?",o:["Natychmiast kończy działanie","Naprawia kanarka i idzie dalej","Prosi użytkownika o zgodę","Zeruje adres powrotu i wraca"],w:"Program nie wie, co jeszcze uszkodzono. Awaria jest lepsza niż przejęcie."},
+{t:"c",q:"Którą opcję kompilatora Kornacka uzna za rozsądny kompromis?",o:["-fstack-protector-strong","-fno-stack-protector","-O0","-static"],w:"Wariant strong chroni funkcje narażone, nie obciążając wszystkich. Opcja z „no” wyłącza ochronę."},
+{t:"tf",q:"Wilhelmina szuka dziur w obronie. Czy Eustachy to wykryje?",s:[["Długi, ciągły zapis od rubryki na nazwisko aż po „iść do…”.",true],["Podglądanie zeszytu bez pisania w nim.",false],["Zmiana tylko rubryki „iść do…” precyzyjnym zapisem, z pominięciem kanarka.",false],["Przepełnienie na stercie, czyli w magazynku za straganem.",false]],w:"Kanarek stosu wykrywa ciągłe przepełnienia na stosie. Odczytu, zapisu wybiórczego i sterty nie widzi."},
+{t:"c",q:"Serwer tworzy kopię procesu wywołaniem fork. Kanarek w kopii jest…",o:["taki sam jak u rodzica","nowy, świeżo wylosowany","zawsze równy zero","wyłączony"],w:"Kopia dziedziczy pamięć rodzica, więc i wartość kanarka. Nową daje dopiero ponowne uruchomienie programu (exec)."}]},
+{emoji:"✂️",tytul:"List z wycinków",cz:"pamięć niewykonywalna i ponowne użycie kodu",
+story:["Kornacka ogłasza: „To, co przynoszą klienci, jest towarem. Towar nie wydaje poleceń!”.","Wilhelmina nie przynosi więc własnych poleceń. Wycina po jednym słowie z regulaminu Towarzystwa i układa: „Warany — oddają — stragan — niezwłocznie”. Wszystkie słowa są jak najbardziej regulaminowe. Hrabia jest wstrząśnięty."],
+pyt:[
+{t:"c",q:"„Towar nie wydaje poleceń” to w systemie operacyjnym…",o:["pamięć niewykonywalna (bit NX, No-eXecute)","kanarek stosu","losowanie układu pamięci","uwierzytelnianie"],w:"Strony z danymi mają zakaz wykonywania. W Windows: DEP (Data Execution Prevention, zapobieganie wykonywaniu danych)."},
+{t:"c",q:"Co oznacza zasada W^X?",o:["Strona nie jest jednocześnie zapisywalna i wykonywalna","Każda strona jest i zapisywalna, i wykonywalna","Wykonywać wolno tylko stos","Zapisywać wolno tylko jądru"],w:"write xor execute: zapis albo wykonanie, nigdy oba naraz."},
+{t:"c",q:"List z regulaminowych słów to obrazek techniki…",o:["programowania zorientowanego na powroty (ROP)","kompilacji w locie (JIT)","znakowania pamięci (MTE)","pełnego RELRO"],w:"ROP (Return-Oriented Programming) składa nowe działanie z fragmentów istniejącego kodu, zwanych gadżetami."},
+{t:"tf",q:"Rada naukowa Towarzystwa głosuje.",s:[["Pamięć niewykonywalna powstrzymuje skok do istniejącej funkcji bibliotecznej.",false],["Przeglądarka z kompilacją w locie (JIT, Just-In-Time) musi tworzyć kod w czasie działania.",true],["Sprawdzenie zakazu wykonania robi sprzęt, więc kosztuje bardzo mało.",true]],w:"Zakaz dotyczy wykonywania danych. Istniejący kod ma prawo się wykonywać."}]},
+{emoji:"🎲",tytul:"Nocna przeprowadzka",cz:"losowanie układu pamięci",
+story:["Kornacka postanawia: co noc kasa, towar i skrzynka z regulaminem zamieniają się miejscami. Mała Zosia losuje, gryząc kartki.","Rano Zbigniew po omacku chwyta to, co wczoraj było kasą. Dziś jest to beczka kiszonej kapusty. Zbigniew przeżywa to w milczeniu."],
+pyt:[
+{t:"c",q:"Nocna przeprowadzka to…",o:["ASLR, losowanie układu przestrzeni adresowej","NX, zakaz wykonywania","CFI, integralność przepływu sterowania","RBAC, kontrola dostępu oparta na rolach"],w:"ASLR (Address Space Layout Randomization) wybiera losowe położenie obszarów pamięci."},
+{t:"n",q:"Kasa może stać w jednym z miejsc wybieranych 8 losowymi bitami. Ile to możliwości?",a:256,w:"2 do potęgi 8 = 256. Dla komputera to bardzo mało."},
+{t:"c",q:"Hrabia zdradził przez sen: „kapusta stoi dziś przy studni”. Regulaminowo kasa stoi zawsze dwa kroki od kapusty. Co to oznacza?",o:["Jeden wyciek pozwala obliczyć, gdzie leży reszta tego obszaru","Nic, kasa jest losowana osobno co krok","Kanarek natychmiast zatrzyma Zbigniewa","Układ sam się przelosuje"],w:"Odległości wewnątrz jednego obszaru są stałe. Wyciek jednego adresu niweczy jego losowanie."},
+{t:"c",q:"Co musi mieć program, by sam też mógł być ładowany pod losowym adresem?",o:["Być zbudowany jako PIE, program niezależny od położenia","Mieć wykonywalny stos","Działać z prawami administratora","Być napisany w asemblerze"],w:"PIE (Position Independent Executable) odwołuje się do celów względem własnego położenia."},
+{t:"tf",q:"Czy to prawda?",s:[["ASLR daje twardą gwarancję, nie tylko prawdopodobieństwo.",false],["W systemach 32-bitowych na losowanie zostaje mało bitów.",true],["Pełne RELRO sprawia, że tablica adresów po starcie jest tylko do odczytu.",true]],w:"ASLR to obrona probabilistyczna. RELRO (Relocation Read-Only) zamraża tablicę adresów funkcji."}]},
+{emoji:"🐊",tytul:"Dozwolone ścieżki",cz:"integralność przepływu sterowania",
+story:["Warany malują na bruku ścieżki. Od straganu wolno iść do studni albo na przystanek. Do kasy przez daszek — nie wolno.","Zbigniew otrzymuje fałszywy drogowskaz. Czyta go, rusza, po czym zderza się z Docentem pełniącym obowiązki integralności przepływu sterowania."],
+pyt:[
+{t:"c",q:"CFI (Control-Flow Integrity) pilnuje, aby…",o:["przejścia prowadziły tylko do dozwolonych celów","dane były zaszyfrowane","nikt nie czytał stosu","programy startowały szybciej"],w:"Dozwolone przejścia wynikają z grafu przepływu sterowania programu."},
+{t:"c",q:"Kornacka prowadzi drugi, ukryty zeszyt zawierający same rubryki „iść do…” i porównuje go z pierwszym. To…",o:["stos cieni","sterta","globalna tablica przesunięć","grupa kontrolna"],w:"Stos cieni (ang. shadow stack) przechowuje kopie adresów powrotu. Sprzętowo robi to m.in. technologia CET (Control-flow Enforcement Technology) firmy Intel."},
+{t:"c",q:"Docent przepuszcza każdego, kto idzie na początek jakiegokolwiek stoiska. Takie sprawdzanie jest…",o:["gruboziarniste","drobnoziarniste","doskonałe","probabilistyczne jak ASLR"],w:"Sprawdzanie gruboziarniste dopuszcza bardzo duży zbiór celów; drobnoziarniste np. tylko funkcje o pasującym typie."},
+{t:"m",q:"Hrabia pomylił etykiety w gablocie. Proszę dopasować.",p:[["IBT firmy Intel","„lądowiska” dla skoków pośrednich"],["PAC w procesorach ARM","podpis kryptograficzny we wskaźniku"],["MTE w procesorach ARM","kolorowe znaczniki pamięci"],["stos cieni","kopie adresów powrotu"]],w:"IBT: Indirect Branch Tracking; PAC: Pointer Authentication Code; MTE: Memory Tagging Extension."},
+{t:"tf",q:"Czy Docent ma rację?",s:[["Sprawdzanie wywołań przez wskaźnik („krawędzie w przód”) chroni też powroty z funkcji.",false],["Sprzętowa ochrona działa tylko, gdy wspierają ją procesor, system i program.",true]],w:"Powroty wymagają osobnej ochrony. Brak któregoś elementu zwykle oznacza cichą pracę bez niej."}]},
+{emoji:"🏪",tytul:"Bitwa o stragan",cz:"granice i obrona warstwowa",
+story:["Dzień rozstrzygnięcia. Wilhelmina nie rusza zeszytów, ścieżek ani kanarka. Po prostu przekleja karteczkę „WŁAŚCICIEL: KORNACKA” na „WŁAŚCICIEL: RYK”.","Eustachy śpiewa, jakby nic się nie stało. Z jego punktu widzenia nic się nie stało."],
+pyt:[
+{t:"c",q:"Jak nazywa się atak z przeklejoną karteczką?",o:["atak tylko na dane","wstrzyknięcie kodu na stos","programowanie zorientowane na powroty","atak na adres powrotu"],w:"Zmienia się dane, od których zależą decyzje; przepływ sterowania pozostaje legalny."},
+{t:"c",q:"Dlaczego Kornacka mimo wszystko nie zwalnia Eustachego, Docenta ani Zosi?",o:["Każda obrona ma luki, które inne częściowo zakrywają","Wystarczyłby jeden, reszta jest dla ozdoby","Razem naprawiają błędy w zeszycie","Tak każe bit NX"],w:"To obrona warstwowa (ang. defense in depth)."},
+{t:"m",q:"Co jest główną słabością czego?",p:[["kanarek","zapis wybiórczy, który go omija"],["pamięć niewykonywalna","ponowne użycie istniejącego kodu"],["losowanie układu","wyciek adresu"],["znakowanie pamięci","ochrona częściowo probabilistyczna"]],w:"Znając słabości, wiadomo, czym uzupełnić każdą warstwę."},
+{t:"tf",q:"Ostatnie głosowanie Towarzystwa.",s:[["Języki bezpieczne pamięciowo, np. Rust, usuwają całe klasy błędów.",true],["Błąd, który „tylko czyta” pamięć, można spokojnie zostawić.",false],["Warto sprawdzać na gotowym pliku, czy zabezpieczenia naprawdę są włączone.",true],["Najmniejsze uprawnienia ograniczają szkody, gdy mimo wszystko dojdzie do przejęcia.",true]],w:"Wyciek informacji potrafi zniweczyć ASLR i ujawnić kanarka, więc „tylko odczyt” też jest groźny."}]}];
+const EPILOG=["Sąd Polubowny przy Kole Gospodyń w Pcimiu Tylnym orzekł, że stragan należy do tego, kto potrafi to wykazać w więcej niż jeden sposób. Kornacka przedstawiła kanarka, drugi zeszyt i trzy warany.","Wilhelmina zapowiedziała apelację. Zbigniew nie zapowiedział niczego, ale od rana uważnie czyta dokumentację."];
+
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const maks=q=>q.t==="c"?1:q.t==="n"?2:q.t==="tf"?q.s.length:q.p.length;
+const MAX=MISJE.reduce((a,m)=>a+m.pyt.reduce((b,q)=>b+maks(q),0),0);
+const KLUCZ="stragan-w-pcimiu";
+const nowy=()=>({etap:"start",imie:"",m:0,q:0,pkt:0,wyn:MISJE.map(()=>0),odp:null,zdobyte:0});
+let S, pamiec=null;
+function zapisz(){try{localStorage.setItem(KLUCZ,JSON.stringify(S))}catch(e){pamiec=S}}
+function wczytaj(){try{return JSON.parse(localStorage.getItem(KLUCZ))}catch(e){return pamiec}}
+function kod(imie,pkt){
+  const t="eustachy|"+imie.trim().toLowerCase().replace(/\s+/g," ")+"|"+pkt;
+  let h=2166136261; for(const ch of t){h^=ch.codePointAt(0);h=Math.imul(h,16777619)>>>0}
+  return "PT-"+h.toString(36).toUpperCase().padStart(7,"0");
+}
+function mieszaj(n,ziarno){const a=[...Array(n).keys()];let x=ziarno*7919+13;for(let i=n-1;i>0;i--){x=(x*48271)%2147483647;const j=x%(i+1);[a[i],a[j]]=[a[j],a[i]]}return a}
+function idz(){zapisz();render();window.scrollTo(0,0)}
+const naglowek=()=>{const m=MISJE[S.m];return `<div class="eyebrow">Stacja ${S.m+1} z ${MISJE.length} · ${m.cz}</div><div class="bar"><i style="width:${100*(S.m+S.q/m.pyt.length)/MISJE.length}%"></i></div><div class="small">Punkty: ${S.pkt} z ${MAX}</div>`};
+
+function ekranStart(){
+  $("#app").innerHTML=`<div class="awning"></div><h1>🦎 Bitwa o stragan 🐊</h1><div class="eyebrow">Pcim Tylny · mechanizmy obronne</div>
+  <div class="card">${PROLOG.map(p=>`<p>${p}</p>`).join("")}</div>
+  <div class="card"><label for="imie"><b>Imię i nazwisko</b> (trafi na dyplom)</label><input id="imie" autocomplete="name" maxlength="60">
+  <p class="small">${MISJE.length} stacji, ${MAX} punktów, około 30 minut. Każde pytanie ma jedno podejście. Dane nie są nigdzie wysyłane.</p><button id="go" disabled>Wstępuję do Towarzystwa</button></div>`;
+  const i=$("#imie"); i.oninput=()=>$("#go").disabled=i.value.trim().length<3;
+  $("#go").onclick=()=>{S.imie=i.value.trim();S.etap="intro";idz()};
+}
+function ekranIntro(){
+  const m=MISJE[S.m];
+  $("#app").innerHTML=`${naglowek()}<h2>${m.emoji} ${m.tytul}</h2><div class="card">${m.story.map(p=>`<p>${p}</p>`).join("")}</div><button id="go">Do dzieła</button>`;
+  $("#go").onclick=()=>{S.etap="pyt";S.q=0;idz()};
+}
+function ekranPytanie(){
+  const q=MISJE[S.m].pyt[S.q], z=S.m*10+S.q+1;
+  let h=`${naglowek()}<div class="card"><p><b>${q.q}</b></p>`;
+  if(q.t==="c") h+=mieszaj(q.o.length,z).map(k=>`<button class="opt" data-k="${k}">${esc(q.o[k])}</button>`).join("");
+  if(q.t==="tf") h+=q.s.map((s,i)=>`<div class="row"><div>${esc(s[0])}</div><div class="pf"><button class="opt" data-i="${i}" data-v="1">Prawda</button><button class="opt" data-i="${i}" data-v="0">Fałsz</button></div></div>`).join("");
+  if(q.t==="m") h+=q.p.map((p,i)=>`<div class="row"><div>${esc(p[0])}</div><select data-i="${i}"><option value="">— proszę wybrać —</option>${mieszaj(q.p.length,z+i*0).map(k=>`<option value="${k}">${esc(q.p[k][1])}</option>`).join("")}</select></div>`).join("");
+  if(q.t==="n") h+=`<input id="num" inputmode="numeric" placeholder="liczba">`;
+  h+=`<button id="ok" disabled>Zatwierdzam</button></div>`;
+  $("#app").innerHTML=h;
+  let w=q.t==="tf"?q.s.map(()=>null):q.t==="m"?q.p.map(()=>""):null;
+  const gotowe=()=>$("#ok").disabled=q.t==="c"?w===null:q.t==="tf"?w.includes(null):q.t==="m"?w.includes(""):!/^\s*\d+\s*$/.test($("#num").value);
+  document.querySelectorAll(".opt").forEach(b=>b.onclick=()=>{
+    if(q.t==="c"){w=+b.dataset.k;document.querySelectorAll(".opt").forEach(x=>x.classList.toggle("sel",x===b))}
+    else{w[+b.dataset.i]=b.dataset.v==="1";b.parentNode.querySelectorAll(".opt").forEach(x=>x.classList.toggle("sel",x===b))}
+    gotowe()});
+  document.querySelectorAll("select").forEach(s=>s.onchange=()=>{w[+s.dataset.i]=s.value;gotowe()});
+  if(q.t==="n")$("#num").oninput=gotowe;
+  $("#ok").onclick=()=>{
+    if(q.t==="n")w=parseInt($("#num").value,10);
+    const p=q.t==="c"?(w===0?1:0):q.t==="n"?(w===q.a?2:0):q.t==="tf"?q.s.filter((s,i)=>s[1]===w[i]).length:q.p.filter((_,i)=>+w[i]===i).length;
+    S.odp=w;S.zdobyte=p;S.pkt+=p;S.wyn[S.m]+=p;S.etap="fb";idz()};
+}
+function ekranFb(){
+  const q=MISJE[S.m].pyt[S.q], w=S.odp, pelne=S.zdobyte===maks(q), ost=S.q===MISJE[S.m].pyt.length-1;
+  const zn=ok=>ok?"✓":"✗";
+  let pop="";
+  if(q.t==="c") pop=`<div class="opt ${pelne?"good":"bad"}" style="border-style:solid;border-radius:12px;padding:10px">${zn(pelne)} Państwa odpowiedź: ${esc(q.o[w])}</div>${pelne?"":`<p>Poprawnie: <b>${esc(q.o[0])}</b></p>`}`;
+  if(q.t==="n") pop=`<p>${zn(pelne)} Państwa odpowiedź: ${w}. Poprawnie: <b>${q.a}</b>.</p>`;
+  if(q.t==="tf") pop=q.s.map((s,i)=>`<p>${zn(s[1]===w[i])} ${esc(s[0])} — <b>${s[1]?"prawda":"fałsz"}</b></p>`).join("");
+  if(q.t==="m") pop=q.p.map((p,i)=>`<p>${zn(+w[i]===i)} ${esc(p[0])} → <b>${esc(p[1])}</b></p>`).join("");
+  $("#app").innerHTML=`${naglowek()}<div class="card"><p><b>${q.q}</b></p>${pop}<div class="verdict ${pelne?"ok":"no"}"><b>${pelne?"Warany biją brawo ogonami.":S.zdobyte?"Docent: „częściowo”.":"Zbigniew uśmiecha się szeroko."} (+${S.zdobyte} z ${maks(q)})</b><br>${esc(q.w)}</div><button id="go">${ost?"Kończę stację":"Dalej"}</button></div>`;
+  $("#go").onclick=()=>{ if(!ost){S.q++;S.etap="pyt"} else if(S.m<MISJE.length-1){S.m++;S.q=0;S.etap="intro"} else S.etap="dyplom"; idz()};
+}
+function tytul(p){const u=p/MAX;return u>=.9?"Strażnik Straganu pierwszej klasy":u>=.75?"Członek rzeczywisty Towarzystwa":u>=.55?"Młodszy poskramiacz waranów":"Przekąska pomocnicza Zbigniewa"}
+function ekranDyplom(){
+  $("#app").innerHTML=`<div class="awning"></div><div class="card">${EPILOG.map(p=>`<p>${p}</p>`).join("")}</div>
+  <div class="dyplom"><div class="eyebrow">Royal Society of Non-Elephant Zoology<br>dyplom z Pcimia Tylnego</div><h2>${esc(S.imie)}</h2><div>Wynik: <b>${S.pkt}</b> z ${MAX} punktów</div><h2>${tytul(S.pkt)}</h2><div class="kod">${kod(S.imie,S.pkt)}</div><p class="small">Proszę zrobić zrzut ekranu i pokazać prowadzącemu.</p></div>
+  <div class="card"><table>${MISJE.map((m,i)=>`<tr><td>${m.emoji} ${m.tytul}</td><td>${S.wyn[i]} / ${m.pyt.reduce((a,q)=>a+maks(q),0)}</td></tr>`).join("")}</table></div><button class="ghost" id="od">Zagraj od nowa</button>`;
+  $("#od").onclick=()=>{if(confirm("Rozpocząć od początku? Obecny wynik zostanie usunięty.")){S=nowy();idz()}};
+}
+function ekranNauczyciel(){
+  $("#app").innerHTML=`<h2>Panel prowadzącego</h2><div class="card"><p class="small">Imię i nazwisko jak na dyplomie (wielkość liter i nadmiarowe spacje nie mają znaczenia).</p>
+  <label>Imię i nazwisko<input id="n-i"></label><label>Punkty (0–${MAX})<input id="n-p" inputmode="numeric"></label><label>Kod z dyplomu<input id="n-k" autocapitalize="characters"></label>
+  <button id="n-s">Sprawdź</button><button class="ghost" id="n-w">Wróć do gry</button><div id="n-o"></div></div>`;
+  $("#n-s").onclick=()=>{const i=$("#n-i").value,p=parseInt($("#n-p").value,10),k=$("#n-k").value.trim().toUpperCase();
+    const ok=i.trim()&&p>=0&&p<=MAX&&kod(i,p)===k;
+    $("#n-o").innerHTML=ok?`<div class="verdict ok"><b>✓ Kod się zgadza.</b> ${esc(i.trim())}: ${p} z ${MAX} pkt.</div>`:`<div class="verdict no"><b>✗ Kod się nie zgadza.</b> Proszę sprawdzić wpisane dane.</div>`};
+  $("#n-w").onclick=()=>{history.replaceState(null,"",location.pathname+location.search);render()};
+}
+function render(){
+  if(location.hash==="#nauczyciel")return ekranNauczyciel();
+  ({start:ekranStart,intro:ekranIntro,pyt:ekranPytanie,fb:ekranFb,dyplom:ekranDyplom}[S.etap]||ekranStart)();
+}
+window.addEventListener("hashchange",render);
+S=wczytaj();
+if(!S||typeof S.etap!=="string"||!Array.isArray(S.wyn)||S.wyn.length!==MISJE.length)S=nowy();
+render();
+</script>
+</body>
+</html>
